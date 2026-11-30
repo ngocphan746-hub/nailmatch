@@ -20964,7 +20964,7 @@ body{background:#fff!important}
     n54Close:'Đóng', n54Prev:'Ảnh trước', n54Next:'Ảnh sau', n54Of:(i, n) => `${i} / ${n}`,
     n54Zoom:'Bấm vào ảnh để xem lớn',
     n54ApptCard:'Lịch hẹn thử việc', n54ApptChg:'Đổi giờ',
-    n14Ask:'Viết mục bạn muốn thêm:', n54Hint:'Viết thoải mái, không giới hạn chữ.',
+    n14Ask:'Viết mục bạn muốn thêm:',
     n54Off:'Không lưu được, đã trả lại như cũ.'
   });
   Object.assign(T.en, {
@@ -20972,7 +20972,7 @@ body{background:#fff!important}
     n54Close:'Close', n54Prev:'Previous photo', n54Next:'Next photo', n54Of:(i, n) => `${i} / ${n}`,
     n54Zoom:'Tap a photo to view it larger',
     n54ApptCard:'Trial appointment', n54ApptChg:'Change time',
-    n14Ask:'Type what you want to add:', n54Hint:'Write as much as you like — no limit.',
+    n14Ask:'Type what you want to add:',
     n54Off:'Could not save — put back the way it was.'
   });
 
@@ -21027,7 +21027,7 @@ body{background:#fff!important}
     const fs = getForm(el.dataset.ft), k = el.dataset.fk;
     const arr = fs.data[k] || (fs.data[k] = []);
     if (arr.filter(v => String(v).indexOf('x:') === 0).length >= 6){ toast(t('n14Full')); return; }
-    const raw = await n54Input({title:t('n14Ask'), hint:t('n54Hint'), ok:t('n54Save')});
+    const raw = await n54Input({title:t('n14Ask'), ok:t('n54Save')});
     if (raw == null) return;
     const s = String(raw).replace(/\s+/g, ' ').trim().slice(0, N54_LEN);
     if (!s) return;
@@ -21691,6 +21691,362 @@ ${N54_SEL.split(',').map(s => s.trim()).join(',')}{cursor:zoom-in;-webkit-touch-
 .n58gt{display:inline-block;border:1px solid #C9C9C9;border-radius:999px;padding:0 7px;font-size:10.5px;font-weight:600;line-height:17px;color:#6B6B6B;margin-right:4px}
 `;
   D.head.appendChild(st);
+})();
+
+/* ================================================================
+   n159 — 30/11/2026
+   A.  Chat trên iPhone: ô nhập không bị khuất dưới mép màn hình
+   B.  1 email = 1 tài khoản: chặn TRƯỚC khi tạo tài khoản mới
+   C.  Tài khoản đã khoá: 7 ngày đầu "đã khoá tài khoản", sau đó "đã bị xoá"
+   D.  Màn tạo tài khoản: "Đăng xuất" → "Thoát"
+   F1. 3 lỗi PageSpeed báo: chữ VI/EN quá nhạt · nút đăng nhập thiếu tên ·
+       nút bấm nhỏ hơn 24px
+   ================================================================ */
+(() => {
+  'use strict';
+  const D = document;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  Object.assign(T.vi, {
+    n59Quit:'Thoát',
+    n59Locked:'Người này đã khoá tài khoản. Không nhắn tin được nữa.',
+    n59LockedTag:'Đã khoá tài khoản',
+    n59Gone:'Tài khoản đã bị xoá. Không nhắn tin được nữa.',
+    n59GoneTag:'Đã xoá',
+    n59MailTaken:'Email này đã dùng cho một tài khoản khác. Hãy đăng nhập bằng số điện thoại của tài khoản đó.',
+    n59SignIn:'Đăng nhập'
+  });
+  Object.assign(T.en, {
+    n59Quit:'Exit',
+    n59Locked:'This person locked their account. You can’t send messages.',
+    n59LockedTag:'Account locked',
+    n59Gone:'This account was deleted. You can’t send messages.',
+    n59GoneTag:'Deleted',
+    n59MailTaken:'This email already belongs to another account. Please sign in with that account’s phone number.',
+    n59SignIn:'Sign in'
+  });
+
+  /* ================================================================
+     A. Chat: dùng chiều cao vùng nhìn thấy thật
+     ================================================================ */
+  (() => {
+    const vv = window.visualViewport;
+    function fit(){
+      try {
+        const h = vv ? vv.height : window.innerHeight;
+        D.documentElement.style.setProperty('--n59vh', Math.round(h) + 'px');
+        /* bàn phím đẩy vùng nhìn thấy lên: bù phần bị che ở đáy */
+        const off = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+        D.documentElement.style.setProperty('--n59kb', off + 'px');
+      } catch (e) {}
+    }
+    fit();
+    if (vv){ vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+    /* gửi xong thì về cuối; mở bàn phím cũng về cuối */
+    const end = () => { const m = D.querySelector('.n48cm'); if (m) m.scrollTop = m.scrollHeight; };
+    D.addEventListener('click', e => {
+      const b = e.target && e.target.closest && e.target.closest('[data-act="thsend"]');
+      if (b){ setTimeout(end, 60); setTimeout(end, 400); setTimeout(end, 900); }
+    }, true);
+    D.addEventListener('focusin', e => { if (e.target && e.target.id === 'th-text'){ fit(); setTimeout(() => { fit(); end(); }, 300); } });
+  })();
+
+  /* ================================================================
+     B. 1 email = 1 tài khoản
+     ================================================================ */
+  (() => {
+    const fb = window.firebase;
+    if (!fb || !fb.auth || !fb.firestore) return;
+    const norm = e => String(e || '').trim().toLowerCase();
+    const real = e => !!e && !/@phone\.nail101\.com$/i.test(e);
+    /* email của Google luôn đã xác minh */
+    const verified = u => !!u && (u.emailVerified || (u.providerData || []).some(p => p && p.providerId === 'google.com'));
+    state.n59 = state.n59 = state.n59 || {mail:''};
+
+    /* chủ của email này là ai (''=chưa ai, uid=của người đó) */
+    async function owner(em){
+      try {
+        const d = await fb.firestore().collection('emails').doc(em).get();
+        return d.exists ? (d.data().uid || '') : '';
+      } catch (e) { console.warn('n59 mail get', e); return ''; }
+    }
+    /* ghi sổ: email này thuộc tài khoản đang đăng nhập */
+    async function claim(em, uid){
+      try { await fb.firestore().collection('emails').doc(em).set({uid, at:fb.firestore.FieldValue.serverTimestamp()}); return true; }
+      catch (e) { console.warn('n59 mail claim', e); return false; }
+    }
+    async function kick(){
+      state.n59.mail = '';
+      state.pendingUser = null;
+      /* ACT.signout dọn sạch: đăng xuất, trả state.auth về bước đầu, về trang chủ */
+      try { if (typeof ACT.signout === 'function') ACT.signout(); else await fb.auth().signOut(); }
+      catch (e) { try { await fb.auth().signOut(); } catch (e2) {} }
+      location.hash = '#login';
+      render();
+      setTimeout(() => toast(t('n59MailTaken')), 80);
+    }
+
+    /* 1) chặn ngay lúc bấm "Xong" — không để tạo tài khoản trùng email */
+    const d0 = ACT.audone;
+    if (typeof d0 === 'function'){
+      ACT.audone = async function(el){
+        const p = state.pendingUser, u = fb.auth().currentUser;
+        const em = norm((p && p.email) || (u && u.email) || '');
+        if (real(em) && verified(u)){
+          const who = await owner(em);
+          if (who && who !== u.uid) return kick();
+          if (!who) await claim(em, u.uid);      /* giữ chỗ để lần sau chặn được */
+        }
+        return d0.apply(this, arguments);
+      };
+    }
+
+    /* 2) vừa đăng nhập bằng Google: kiểm tra sớm, và ghi sổ nếu còn trống */
+    fb.auth().onAuthStateChanged(async u => {
+      try {
+        if (!u || !verified(u)) return;
+        const em = norm(u.email);
+        if (!real(em)) return;
+        if (state.n59.mail === em + '|' + u.uid) return;   /* đã kiểm rồi */
+        state.n59.mail = em + '|' + u.uid;
+        const who = await owner(em);
+        if (who && who !== u.uid) return kick();
+        if (!who) await claim(em, u.uid);
+      } catch (e) { console.warn('n59 mail', e); }
+    });
+  })();
+
+  /* ================================================================
+     C. Tài khoản đã khoá / đã xoá: 2 câu khác nhau
+     ================================================================ */
+  (() => {
+    const DEL = /Tài khoản đã xoá|Deleted account/;
+    /* 'locked' = đang trong 7 ngày chờ xoá · 'gone' = đã xoá hẳn · '' = bình thường */
+    function stateOf(th){
+      try {
+        const o = typeof n48Other === 'function' ? n48Other(th) : '';
+        const nm = typeof n48Nm === 'function' ? n48Nm(th, o) : '';
+        if (DEL.test(String(nm || ''))) return 'gone';
+        if (o && th && th.gone && th.gone[o]) return 'locked';
+        return '';
+      } catch (e) { return ''; }
+    }
+    window.n59State = stateOf;
+    if (typeof window.n58Gone === 'function') window.n58Gone = th => !!stateOf(th);
+
+    /* câu trong khung chat */
+    if (typeof viewThread === 'function'){
+      const v0 = viewThread;
+      viewThread = function(id){
+        let h = v0.apply(this, arguments);
+        if (typeof h !== 'string') return h;
+        let st = '';
+        try {
+          const th = (typeof n48Ths === 'function' ? n48Ths() : []).find(x => x && x.id === id);
+          if (th) st = stateOf(th);
+        } catch (e) {}
+        if (!st) return h;
+        const msg = t(st === 'gone' ? 'n59Gone' : 'n59Locked');
+        /* n148 đã in câu cũ ở .n48note — thay bằng câu đúng theo mốc 7 ngày */
+        if (h.indexOf('class="n48note"') >= 0)
+          return h.replace(/<p class="n48note">[\s\S]*?<\/p>/, `<p class="n48note">${E(msg)}</p>`);
+        /* chưa có: bỏ ô nhập và thay bằng câu báo */
+        return h.replace(/<div class="n48send reply">[\s\S]*?<\/div>\s*(?=<\/div>\s*$|$)/, `<p class="n48note">${E(msg)}</p>`);
+      };
+    }
+    /* nhãn trong danh sách tin nhắn */
+    if (typeof viewInbox === 'function'){
+      const i0 = viewInbox;
+      viewInbox = function(){
+        let h = i0.apply(this, arguments);
+        if (typeof h !== 'string') return h;
+        let list = [];
+        try { list = (n48Visible() || []).map(x => [x.id, stateOf(x)]).filter(x => x[1]); } catch (e) { return h; }
+        h = h.replace(/<span class="n58gt">[^<]*<\/span>\s*/g, '');   /* bỏ nhãn chung của n158, thay bằng nhãn đúng mốc */
+        list.forEach(([id, st]) => {
+          const tag = `<span class="n58gt">${E(t(st === 'gone' ? 'n59GoneTag' : 'n59LockedTag'))}</span> `;
+          const re = new RegExp('(<a class="n48row[^"]*" href="#inbox-' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[\\s\\S]*?<span class="n48rs biz">)');
+          h = h.replace(re, '$1' + tag);
+        });
+        return h;
+      };
+    }
+  })();
+
+  /* ================================================================
+     D. Màn tạo tài khoản: "Đăng xuất" → "Thoát"
+     ================================================================ */
+  (() => {
+    if (typeof viewLogin !== 'function') return;
+    const v0 = viewLogin;
+    viewLogin = function(){
+      let h = v0.apply(this, arguments);
+      if (typeof h !== 'string') return h;
+      /* chỉ ở màn tạo tài khoản mới (chưa có tài khoản thì không gọi là "đăng xuất") */
+      if (!(state.auth && state.auth.step === 'profile')) return h;
+      return h.replace(/(<[^>]*data-act="signout"[^>]*>)([^<]*)(<\/)/g, (m, a, txt, c) => a + E(t('n59Quit')) + c);
+    };
+  })();
+
+  /* ================================================================
+     F1. 3 lỗi PageSpeed
+     ================================================================ */
+  (() => {
+    /* nút đăng nhập chỉ còn icon trên điện thoại → thêm tên cho trình đọc màn hình */
+    const fix = () => {
+      try {
+        D.querySelectorAll('a.signin-btn:not([aria-label])').forEach(a => {
+          const txt = (a.textContent || '').trim();
+          a.setAttribute('aria-label', txt || t('n59SignIn'));
+        });
+      } catch (e) {}
+    };
+    const r0 = render;
+    render = function(){ const o = r0.apply(this, arguments); fix(); return o; };
+    fix();
+  })();
+
+  /* ================================================================
+     CSS
+     ================================================================ */
+  const st = D.createElement('style'); st.id = 'n159css';
+  st.textContent = `
+/* A: khung chat vừa đúng vùng nhìn thấy, ô nhập luôn thấy được */
+@media (max-width:760px){
+  .n48chat{height:var(--n59vh,100dvh)!important}
+  .n48send{padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  body.n48chatv{padding-bottom:0}
+}
+/* F1: chữ VI / EN đậm hơn cho dễ đọc (trước #8A8A8A, chưa đủ tương phản) */
+.lang button{color:#595959!important}
+.lang button.on{color:#0A0A0A!important}
+.lang button+button::before{color:#8E8E8E}
+/* F1: nút bấm đủ lớn (ít nhất 24px) */
+.lang button{min-width:28px!important;min-height:36px!important;padding:0 6px!important}
+.n26dots{gap:2px}
+.n26dot{width:24px!important;height:24px!important;padding:0!important;background:none!important;position:relative;display:inline-grid;place-items:center}
+.n26dot::after{content:"";width:8px;height:8px;border-radius:999px;background:#CDCDCD;transition:width .18s}
+.n26dot.on::after{width:22px;background:#111}
+.n26dot.on{background:none!important}
+`;
+  D.head.appendChild(st);
+})();
+
+/* ===================================================================
+   n160 – ba lỗi người dùng gặp thật (bảng "Errors users hit")
+   1. "null is not an object (evaluating 'ta.value')" – iPhone, #account
+      Bấm Gửi đúng lúc màn hình đổi → ô nhập đã biến mất → văng lỗi, mất tin.
+   2. "reCAPTCHA has already been rendered in this element" – Android, #home
+      Bấm "Gửi mã" hai lần liền → hai lần gọi cùng lúc → không nhận được SMS.
+   3. "An internal error was encountered in the Indexed Database server" – iPad
+      Lỗi của Safari khi bộ nhớ trình duyệt bị hạn chế, không phải lỗi của web.
+   =================================================================== */
+
+/* ---------- 1. bấm Gửi khi ô nhập không còn ---------- */
+(() => {
+  const guard = (name, id, also) => {
+    const f0 = ACT[name];
+    if (typeof f0 !== 'function') return;
+    ACT[name] = function(el){
+      const ok = document.getElementById(id) && (!also || document.getElementById(also));
+      if (!ok){                                   /* màn hình đã đổi → bỏ qua êm, không văng lỗi */
+        try { if (el) el.disabled = false; } catch (e) {}
+        return;
+      }
+      return f0.apply(this, arguments);
+    };
+  };
+  guard('msgsend', 'msg-text', 'msg-err');
+  guard('thsend', 'th-text');
+})();
+
+/* ---------- 2. bấm nút gửi mã / xác minh hai lần ---------- */
+(() => {
+  ['ausend', 'auverify', 'n38login'].forEach(k => {
+    const f0 = ACT[k];
+    if (typeof f0 !== 'function') return;
+    ACT[k] = function(){
+      if (state.auth && state.auth.busy) return;  /* lần gửi trước chưa xong */
+      return f0.apply(this, arguments);
+    };
+  });
+})();
+
+/* ---------- 2b. reCAPTCHA cũ còn nằm trong ô → dựng cái mới bị báo lỗi ----------
+   Sau khi đăng nhập bằng SMS xong, ô #recap vẫn còn widget cũ. Lần sau dựng
+   reCAPTCHA trong đúng ô đó thì thư viện của Google báo "already been rendered".
+   Cách chữa: trước khi dựng, thay ô bằng một ô mới tinh cùng tên. */
+(() => {
+  try {
+    const RV0 = firebase.auth.RecaptchaVerifier;
+    if (typeof RV0 !== 'function') return;
+    const RV = function(el, opts, app){
+      try {
+        if (typeof el === 'string'){
+          const node = document.getElementById(el);
+          if (node && node.firstChild){
+            const fresh = document.createElement(node.tagName);
+            fresh.id = node.id; fresh.className = node.className;
+            node.parentNode.replaceChild(fresh, node);
+          }
+        }
+      } catch (e) { console.warn('n60 recap', e); }
+      return new RV0(el, opts, app);
+    };
+    RV.prototype = RV0.prototype;
+    firebase.auth.RecaptchaVerifier = RV;
+  } catch (e) { console.warn('n60 recap', e); }
+})();
+
+/* ---------- 3. IndexedDB của trình duyệt hỏng ---------- */
+const N60_IDB = /indexed\s*database|indexeddb|idbdatabase|_idb/i;
+(() => {
+  /* a) không ghi vào bảng lỗi: đây là lỗi của trình duyệt, web vẫn chạy tiếp */
+  if (typeof n42Report === 'function'){
+    const r0 = n42Report;
+    n42Report = function(msg){
+      if (N60_IDB.test(String(msg == null ? '' : msg))){ console.warn('n60 idb', msg); return; }
+      return r0.apply(this, arguments);
+    };
+  }
+  /* b) bộ nhớ hỏng thật thì vẫn vào được web (lần sau phải đăng nhập lại) */
+  try {
+    const A = firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence;
+    if (!A) return;
+    window.addEventListener('unhandledrejection', e => {
+      const r = e && e.reason, m = String((r && (r.message || r.code)) || r || '');
+      if (!N60_IDB.test(m)) return;
+      try { firebase.auth().setPersistence(A.SESSION).catch(() => firebase.auth().setPersistence(A.NONE).catch(() => {})); } catch (e2) {}
+    });
+  } catch (e) { console.warn('n60 persist', e); }
+})();
+
+/* ---------- 4. thẻ "Đặt mã PIN mới" ăn mất cú chạm trong khung chat ----------
+   n138 chèn thẻ đặt PIN vào đầu #main sau mỗi lần vẽ, trang nào cũng chèn.
+   Khung chat của n148 vẽ đè kín màn hình nên thẻ đó nằm bên dưới: mắt không
+   thấy, nhưng chạm vào nút "Quan tâm" / "Nhận" lại trúng ô nhập PIN → bấm
+   không ăn. Trong khung chat thì không chèn thẻ này nữa. */
+const n60Chat = () => !!document.querySelector('.n48chat') || /^#inbox-./.test(location.hash || '');
+(() => {
+  const drop = () => {
+    const m = document.getElementById('main'), o = m && m.querySelector('.n38ban');
+    if (o) o.remove();
+  };
+  if (typeof n38Ban === 'function'){
+    const b0 = n38Ban;
+    n38Ban = function(){ if (n60Chat()){ drop(); return; } return b0.apply(this, arguments); };
+  }
+  /* khung chat có khi hiện ra sau lần vẽ: quét lại một nhịp nữa cho chắc */
+  if (typeof render === 'function'){
+    const r0 = render;
+    render = function(){
+      const r = r0.apply(this, arguments);
+      if (n60Chat()) drop(); else setTimeout(() => { if (n60Chat()) drop(); }, 0);
+      return r;
+    };
+  }
 })();
 
 render();
