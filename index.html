@@ -22049,6 +22049,247 @@ const n60Chat = () => !!document.querySelector('.n48chat') || /^#inbox-./.test(l
   }
 })();
 
+/* ===================================================================
+   n162 – Đợt A: khung chat, gửi tin, thẻ lịch
+   1–3. Khung chat cố định kín màn hình, chỉ vùng tin cuộn riêng.
+        Cách cũ (cả trang cuộn + ô nhập dán vào đáy bằng position:fixed)
+        luôn vỡ trên Safari iPhone: thanh công cụ thu vào và bàn phím
+        đẩy màn hình làm chiều cao đổi liên tục.
+   =================================================================== */
+const N62_D = document;
+(() => {
+  const vv = window.visualViewport;
+  const list = () => N62_D.querySelector('.n48cm');
+  const inChat = () => !!N62_D.querySelector('.n48chat');
+
+  /* chiều cao thật đang nhìn thấy + phần bị bàn phím đẩy xuống */
+  function n62Fit(){
+    try {
+      const h = Math.round(vv ? vv.height : window.innerHeight);
+      const top = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      const r = N62_D.documentElement.style;
+      r.setProperty('--n62h', h + 'px');
+      r.setProperty('--n62t', top + 'px');
+      r.setProperty('--n59vh', h + 'px');     /* lớp n159 vẫn dùng biến này */
+    } catch (e) {}
+  }
+  /* xuống cuối: vùng tin cuộn riêng thì cuộn nó, không thì cuộn cả trang */
+  function n62End(){
+    try {
+      const m = list();
+      if (m && m.scrollHeight > m.clientHeight + 4){ m.scrollTop = m.scrollHeight; return; }
+      window.scrollTo(0, N62_D.documentElement.scrollHeight);
+    } catch (e) {}
+  }
+  window.__n62 = {fit:n62Fit, end:n62End};
+
+  n62Fit();
+  if (vv){ vv.addEventListener('resize', n62Fit); vv.addEventListener('scroll', n62Fit); }
+  window.addEventListener('resize', n62Fit);
+  window.addEventListener('orientationchange', () => setTimeout(n62Fit, 250));
+
+  /* đang ở khung chat thì khoá cuộn trang nền */
+  if (typeof render === 'function'){
+    const r0 = render;
+    render = function(){
+      const r = r0.apply(this, arguments);
+      try { N62_D.documentElement.classList.toggle('n62lock', inChat()); } catch (e) {}
+      return r;
+    };
+  }
+
+  /* mở cuộc trò chuyện / có tin mới → xuống cuối */
+  if (typeof n48ScrollEnd === 'function'){
+    n48ScrollEnd = function(tid, n){
+      const k = state.n48.seen[tid];
+      if (k === n) return;
+      const m = list();
+      const near = !m || (m.scrollTop + m.clientHeight >= m.scrollHeight - 160);
+      state.n48.seen[tid] = n;
+      if (k == null || near){
+        requestAnimationFrame(n62End);
+        setTimeout(n62End, 80);
+      }
+    };
+  }
+  /* đang ở gần đáy mà nội dung dài thêm (thẻ lịch, tin mới, ảnh vừa tải)
+     → dính luôn xuống đáy, giống app nhắn tin */
+  let n62Near = true;
+  function n62Watch(){
+    const m = list();
+    if (!m || m.__n62w) return;
+    m.__n62w = 1;
+    m.addEventListener('scroll', () => {
+      n62Near = m.scrollTop + m.clientHeight >= m.scrollHeight - 160;
+    }, {passive:true});
+    try {
+      const mo = new MutationObserver(() => { if (n62Near) requestAnimationFrame(n62End); });
+      mo.observe(m, {childList:true, subtree:true, characterData:true});
+    } catch (e) {}
+  }
+  if (typeof render === 'function'){
+    const rw = render;
+    render = function(){ const r = rw.apply(this, arguments); try { n62Watch(); } catch (e) {} return r; };
+  }
+
+  /* ảnh trong tin tải xong làm dài thêm → xuống cuối lần nữa */
+  N62_D.addEventListener('load', e => {
+    const el = e.target;
+    if (el && el.tagName === 'IMG' && el.closest && el.closest('.n48cm')) n62End();
+  }, true);
+})();
+
+(() => {
+  const st = N62_D.createElement('style'); st.id = 'n162css';
+  st.textContent = `
+
+html.n62lock, html.n62lock body{overflow:hidden!important}
+@media (max-width:760px){
+  .n48chat{position:fixed!important;top:var(--n62t,0px)!important;left:0;right:0;bottom:auto!important;
+    margin:0 auto!important;height:var(--n62h,100dvh)!important;min-height:0!important;max-height:none!important;
+    display:flex!important;flex-direction:column!important;overflow:hidden!important;z-index:30}
+  .n48chat .n48top{position:static!important;flex:0 0 auto!important;top:auto!important}
+  .n48chat .n48cm{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 16px 10px!important}
+  .n48chat .n2q, .n48chat .n49cq{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;
+    max-width:none!important;width:auto!important;box-shadow:none!important;
+    flex:0 0 auto!important;flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;margin:0!important;padding:2px 12px 8px!important;scrollbar-width:none}
+  .n48chat .n2q::-webkit-scrollbar{display:none}
+  .n48chat .n2q .pill{flex:0 0 auto}
+  .n48chat .n48send{position:static!important;flex:0 0 auto!important;bottom:auto!important;
+    margin:0!important;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important}
+  .n48chat .n48note{flex:0 0 auto!important}
+}
+`;
+  (N62_D.head || N62_D.documentElement).appendChild(st);
+})();
+
+/* ===================================================================
+   4 + 6. Gửi tin tức thì
+   Cũ: nút gửi quay vòng tới khi máy chủ ghi xong cả 2 lượt (tin nhắn +
+   dòng xem trước). Mạng yếu là quay lâu, chữ còn nằm trong ô.
+   Mới: xoá chữ + xuống cuối + nhả nút ngay, ghi chạy ngầm. Ghi hỏng
+   thì trả chữ về ô và báo lỗi, không nuốt mất tin.
+   =================================================================== */
+(() => {
+  const s0 = ACT.thsend;
+  if (typeof s0 !== 'function') return;
+  ACT.thsend = function(el){
+    const ta = N62_D.getElementById('th-text');
+    if (!ta || !String(ta.value || '').trim()) return;        /* n160: ô không còn / trống */
+    const text = ta.value;
+    /* nhả nút ngay, không chờ máy chủ */
+    const p = (async () => { try { await s0.apply(this, arguments); } catch (e) { throw e; } })();
+    setTimeout(() => { try { if (el) el.disabled = false; } catch (e) {} }, 0);
+    if (window.__n62) setTimeout(window.__n62.end, 40);
+    p.catch(e => {
+      console.warn('n62 send', e);
+      const n = N62_D.getElementById('th-text');
+      if (n && !String(n.value || '').trim()){ n.value = text; try { n.focus(); } catch (e2) {} }
+      try { toast(typeof n45ErrMsg === 'function' ? n45ErrMsg(e, errText) : errText(e)); } catch (e2) {}
+    });
+    return;                                /* không trả promise → n148 không bật vòng quay */
+  };
+})();
+
+/* ===================================================================
+   5. Thẻ lịch hiện trong khung chat ngay lúc vừa đề nghị
+   Cũ: n148 chỉ đẩy thẻ lịch vào khung chat khi lịch ĐÃ được bên kia
+   xác nhận (ap.ok). Vừa hẹn xong thì trong chat không có gì, chỉ có
+   thanh nhỏ trên đầu trang.
+   =================================================================== */
+T.vi.n62ApptWait = 'Đã đề nghị lịch · chờ xác nhận';
+T.en.n62ApptWait = 'Appointment proposed · awaiting confirmation';
+(() => {
+  if (typeof viewThread !== 'function') return;
+  const CAL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
+    + '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  const v0 = viewThread;
+  viewThread = function(id){
+    const h = v0.apply(this, arguments);
+    if (typeof h !== 'string') return h;
+    let ap = null;
+    try { const th = (typeof n48Ths === 'function' ? n48Ths() : []).find(z => z.id === id); ap = th && th.appt; } catch (e) {}
+    if (!ap || !ap.date || ap.ok) return h;        /* chưa hẹn, hoặc đã chốt (n154 lo phần đó) */
+    const at = h.indexOf('</main>');
+    if (at < 0) return h;
+    let k = '';
+    try { k = (t('n44ApptK') || {})[ap.kind] || t('n48MAppt') || ''; } catch (e) {}
+    let when = '';
+    try { when = [k, n44Day(ap.date), n48Clock(ap.time, true)].filter(Boolean).join(' · '); } catch (e) { when = String(ap.date || ''); }
+    const card = `<div class="n54appt n62appt"><b>${CAL}${esc(t('n62ApptWait'))}</b><p>${esc(when)}</p></div>`;
+    return h.slice(0, at) + card + h.slice(at);
+  };
+})();
+(() => {
+  const st = N62_D.createElement('style'); st.id = 'n162css2';
+  st.textContent = `.n62appt{margin:12px auto 0;width:88%;max-width:420px}`;
+  (N62_D.head || N62_D.documentElement).appendChild(st);
+})();
+
+/* ===================================================================
+   7. 1 email = 1 tài khoản — hỏi thẳng máy chủ
+   n159 tra sổ emails/ ở phía web, nhưng sổ đó chỉ có tài khoản đăng ký
+   email sau khi tính năng ra đời → tài khoản cũ lọt lưới. Máy chủ soi
+   được cả danh sách đăng nhập Firebase lẫn hồ sơ users, nên chặn đúng.
+   =================================================================== */
+(() => {
+  const fb = window.firebase;
+  if (!fb || !fb.auth) return;
+  const norm = e => String(e || '').trim().toLowerCase();
+  const real = e => !!e && !/@phone\.nail101\.com$/i.test(e);
+  const okMail = e => /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/.test(e);
+  const vrf = u => !!u && (u.emailVerified || (u.providerData || []).some(p => p && p.providerId === 'google.com'));
+  state.n62 = state.n62 || {mail:'', busy:false};
+
+  /* máy chủ trả lời: email này đã thuộc tài khoản khác chưa */
+  async function n62Taken(em){
+    try {
+      const fn = typeof n47Fn === 'function' ? n47Fn('mailOwner') : null;
+      if (!fn) return false;
+      const r = await fn({email: em});
+      return !!(r && r.data && r.data.taken);
+    } catch (e) { console.warn('n62 mailOwner', e); return false; }   /* hàm chưa deploy → không chặn oan */
+  }
+  async function n62Kick(){
+    state.n62.mail = '';
+    state.pendingUser = null;
+    try { if (typeof ACT.signout === 'function') ACT.signout(); else await fb.auth().signOut(); }
+    catch (e) { try { await fb.auth().signOut(); } catch (e2) {} }
+    location.hash = '#login';
+    render();
+    setTimeout(() => toast(t('n59MailTaken')), 80);
+  }
+  function mailOf(u){
+    const p = state.pendingUser;
+    return norm((p && p.email) || (u && u.email) || '');
+  }
+
+  /* chặn lúc bấm "Xong" (tạo tài khoản) */
+  const d0 = ACT.audone;
+  if (typeof d0 === 'function'){
+    ACT.audone = async function(){
+      const u = fb.auth().currentUser, em = mailOf(u);
+      if (real(em) && okMail(em) && vrf(u) && await n62Taken(em)) return n62Kick();
+      return d0.apply(this, arguments);
+    };
+  }
+  /* và chặn ngay khi vừa đăng nhập, không để đi tới bước điền hồ sơ */
+  fb.auth().onAuthStateChanged(async u => {
+    try {
+      if (!u || !vrf(u)) return;
+      const em = norm(u.email);
+      if (!real(em) || !okMail(em)) return;
+      const key = em + '|' + u.uid;
+      if (state.n62.mail === key || state.n62.busy) return;
+      state.n62.mail = key; state.n62.busy = true;
+      try { if (await n62Taken(em)) await n62Kick(); }
+      finally { state.n62.busy = false; }
+    } catch (e) { console.warn('n62 mail', e); }
+  });
+})();
+
 render();
 })();
 </script>
