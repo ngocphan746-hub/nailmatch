@@ -22354,6 +22354,100 @@ T.en.n63AuPerm = 'Could not create the account. This phone number or email may a
   (document.head || document.documentElement).appendChild(st);
 })();
 
+/* ===================================================================
+   n164 – Đợt B: dịch hết những chỗ người dùng tự gõ
+   n157 chỉ bắt được chữ "Tự ghi" đứng MỘT MÌNH. Ba chỗ còn sót:
+     1. Chữ "Tự ghi" nằm trong ô nhiều lựa chọn — n127 tách danh sách
+        rồi gọi bản opt() chụp từ trước n157, nên không qua lớp dịch.
+     2. Cách trả lương tự ghi — n147 cắt chữ hiện thẳng.
+     3. Ba ô giới thiệu (tiệm, thợ, nơi làm trước) — lưu dạng {vi,en}
+        hai bản giống hệt nhau, hiện qua L() nên không qua lớp dịch.
+   KHÔNG dịch: tên tiệm, tên người, địa chỉ, tin nhắn.
+   =================================================================== */
+(() => {
+  const tr = s => (typeof window.n57Tr === 'function' ? window.n57Tr(s) : s);
+
+  /* ---------- 1. chữ "Tự ghi" trong ô nhiều lựa chọn ---------- */
+  (() => {
+    const o0 = opt;
+    if (typeof o0 !== 'function') return;
+    const isX = x => String(x == null ? '' : x).indexOf('x:') === 0;
+    /* dịch sẵn phần chữ, GIỮ tiền tố x: để các lớp cũ vẫn nhận ra là chữ tự ghi */
+    const fix = x => (isX(x) ? 'x:' + tr(String(x).slice(2)) : x);
+    opt = function(group, v){
+      const arr = Array.isArray(v);
+      if (!(arr ? v.some(isX) : isX(v))) return o0.apply(this, arguments);
+      return o0.call(this, group, arr ? v.map(fix) : fix(v));
+    };
+  })();
+
+  /* ---------- 2. cách trả lương tự ghi ---------- */
+  (() => {
+    if (typeof n52PayLbl !== 'function') return;
+    const p0 = n52PayLbl;
+    n52PayLbl = function(){ const s = p0.apply(this, arguments); return s ? tr(s) : s; };
+  })();
+
+  /* ---------- 3. ba ô giới thiệu ----------
+     Hai bản vi/en còn giống hệt nhau = chữ người dùng gõ, chưa ai dịch.
+     Chữ có sẵn của web luôn có 2 bản khác nhau nên không bị đụng tới. */
+  (() => {
+    if (typeof L !== 'function') return;
+    const l0 = L;
+    L = function(o){
+      const s = l0.apply(this, arguments);
+      if (!s || typeof s !== 'string') return s;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return s;
+      if (typeof o.vi !== 'string' || o.vi !== o.en) return s;
+      return tr(s);
+    };
+  })();
+})();
+
+/* ---------- 4. nút dịch hết tin cũ trong trang admin ---------- */
+T.vi.n64BfT = 'Dịch tin đăng và hồ sơ cũ';
+T.vi.n64BfD = 'Tin đăng trước khi bật dịch tự động thì chưa có bản dịch. Bấm "Kiểm tra" để xem còn bao nhiêu, rồi bấm "Dịch" — mỗi lần chạy tối đa 40 tin.';
+T.vi.n64BfDry = 'Kiểm tra (không ghi)';
+T.vi.n64BfRun = 'Dịch';
+T.vi.n64BfRes = (a, h, d, l) => `${a} tin đăng · ${h} hồ sơ chưa có bản dịch · đã dịch ${d}${l ? ` · còn ${l}, bấm lại để chạy tiếp` : ''}`;
+T.vi.n64BfDone = 'Đã dịch xong đợt này.';
+T.en.n64BfT = 'Translate older posts and profiles';
+T.en.n64BfD = 'Posts made before auto-translate was turned on have no translation yet. Tap "Check" to see how many, then "Translate" — up to 40 per run.';
+T.en.n64BfDry = 'Check (no changes)';
+T.en.n64BfRun = 'Translate';
+T.en.n64BfRes = (a, h, d, l) => `${a} posts · ${h} profiles without a translation · translated ${d}${l ? ` · ${l} left, tap again to continue` : ''}`;
+T.en.n64BfDone = 'This batch is translated.';
+(() => {
+  if (typeof admSet !== 'function') return;
+  state.n64 = state.n64 || {bf:{}};
+  const s0 = admSet;
+  admSet = function(){
+    const h = s0.apply(this, arguments), B = state.n64.bf || {};
+    const r = B.res;
+    const res = r ? `<p class="hint">${esc(t('n64BfRes', r.ads, r.techs, r.done || 0, r.left || 0))}</p>` : '';
+    const run = r && r.dry ? `<button class="btn btn-primary" type="button" data-act="n64bf" data-v="run"${B.busy ? ' disabled' : ''}>${esc(t('n64BfRun'))}</button>` : '';
+    return `<div class="card adm-card"><h2 class="sec" style="margin-top:0">${esc(t('n64BfT'))}</h2>
+      <p class="hint">${esc(t('n64BfD'))}</p>${B.msg ? `<p class="err">${esc(B.msg)}</p>` : ''}${res}
+      <div class="row"><button class="btn btn-ghost" type="button" data-act="n64bf" data-v="dry"${B.busy ? ' disabled' : ''}>${esc(t('n64BfDry'))}</button>${run}</div></div>` + h;
+  };
+  ACT.n64bf = async function(el){
+    const dry = !(el && el.dataset && el.dataset.v === 'run');
+    const B = state.n64.bf = state.n64.bf || {};
+    B.busy = true; B.msg = ''; render();
+    try {
+      const fn = typeof n47Fn === 'function' ? n47Fn('trxBackfill') : null;
+      if (!fn) throw {code:'unavailable'};
+      const out = await fn({dry, max:40});
+      B.res = out.data;
+      if (!dry) toast(t('n64BfDone'));
+    } catch (e) {
+      console.warn('n64 backfill', e);
+      B.msg = typeof n47FnErr === 'function' ? n47FnErr(e) : String((e && e.code) || e);
+    }
+    B.busy = false; render();
+  };
+})();
+
 render();
 })();
 </script>
