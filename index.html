@@ -22247,19 +22247,30 @@ T.en.n62ApptWait = 'Appointment proposed · awaiting confirmation';
   async function n62Taken(em){
     try {
       const fn = typeof n47Fn === 'function' ? n47Fn('mailOwner') : null;
-      if (!fn) return false;
-      const r = await fn({email: em});
-      return !!(r && r.data && r.data.taken);
-    } catch (e) { console.warn('n62 mailOwner', e); return false; }   /* hàm chưa deploy → không chặn oan */
+      if (fn){
+        const r = await fn({email: em});
+        return !!(r && r.data && r.data.taken);
+      }
+    } catch (e) { console.warn('n62 mailOwner', e); }
+    /* hỏi máy chủ không được → tra sổ email ở phía web cho đỡ lọt */
+    try {
+      const d = await fb.firestore().collection('emails').doc(em).get();
+      const u = fb.auth().currentUser;
+      return !!(d.exists && d.data().uid && d.data().uid !== (u && u.uid));
+    } catch (e) { console.warn('n62 emails', e); return false; }
   }
-  async function n62Kick(){
+  async function n62Kick(em){
     state.n62.mail = '';
     state.pendingUser = null;
     try { if (typeof ACT.signout === 'function') ACT.signout(); else await fb.auth().signOut(); }
     catch (e) { try { await fb.auth().signOut(); } catch (e2) {} }
     location.hash = '#login';
+    /* ghi thẳng câu báo vào khung đăng nhập, kèm đúng email vừa bấm */
+    const msg = em && T.vi.n63MailTaken ? t('n63MailTaken', em) : t('n59MailTaken');
+    try { if (state.auth) state.auth.msg = msg; } catch (e) {}
     render();
-    setTimeout(() => toast(t('n59MailTaken')), 80);
+    setTimeout(() => { try { if (state.auth && !state.auth.msg){ state.auth.msg = msg; render(); } } catch (e) {} }, 120);
+    setTimeout(() => toast(msg), 80);
   }
   function mailOf(u){
     const p = state.pendingUser;
@@ -22271,7 +22282,7 @@ T.en.n62ApptWait = 'Appointment proposed · awaiting confirmation';
   if (typeof d0 === 'function'){
     ACT.audone = async function(){
       const u = fb.auth().currentUser, em = mailOf(u);
-      if (real(em) && okMail(em) && vrf(u) && await n62Taken(em)) return n62Kick();
+      if (real(em) && okMail(em) && vrf(u) && await n62Taken(em)) return n62Kick(em);
       return d0.apply(this, arguments);
     };
   }
@@ -22284,10 +22295,63 @@ T.en.n62ApptWait = 'Appointment proposed · awaiting confirmation';
       const key = em + '|' + u.uid;
       if (state.n62.mail === key || state.n62.busy) return;
       state.n62.mail = key; state.n62.busy = true;
-      try { if (await n62Taken(em)) await n62Kick(); }
+      try { if (await n62Taken(em)) await n62Kick(em); }
       finally { state.n62.busy = false; }
     } catch (e) { console.warn('n62 mail', e); }
   });
+})();
+
+/* ===================================================================
+   n163 – Đợt A2
+   1. Safari iPhone tự phóng to trang khi bấm vào ô nhập có cỡ chữ
+      dưới 16px; thoát ra trang vẫn còn phóng nên chữ tràn ngang,
+      người dùng phải tự thu nhỏ. Đưa mọi ô nhập trên điện thoại
+      lên 16px là iOS không phóng nữa.
+   2. Ô nhập tin không sát đáy màn hình.
+   3. Câu báo lỗi ở màn tạo tài khoản: bỏ chữ kỹ thuật, theo VI/EN.
+   =================================================================== */
+T.vi.n63MailTaken = em => `Email ${em} đã có tài khoản. Hãy đăng nhập bằng số điện thoại của tài khoản đó.`;
+T.en.n63MailTaken = em => `${em} already has an account. Please sign in with that account's phone number.`;
+T.vi.n63AuPerm = 'Không tạo được tài khoản. Số điện thoại hoặc email này có thể đã có tài khoản rồi — hãy thử đăng nhập lại.';
+T.en.n63AuPerm = 'Could not create the account. This phone number or email may already have one — try signing in instead.';
+
+/* ---------- 3. câu báo lỗi dễ hiểu ---------- */
+(() => {
+  const PERM = /permission|insufficient|Firebase rules/i;
+  const auScreen = () => !!(state.auth && (state.auth.step === 'profile' || state.pendingUser));
+  if (typeof errText === 'function'){
+    const e0 = errText;
+    errText = function(e){
+      const c = String((e && e.code) || ''), m = String((e && e.message) || '');
+      if (auScreen() && (c.indexOf('permission-denied') >= 0 || PERM.test(m) || PERM.test(c))) return t('n63AuPerm');
+      return e0.apply(this, arguments);
+    };
+  }
+  /* email trùng: hiện thẳng trong khung, kèm đúng email vừa bấm */
+  if (typeof n45ErrMsg === 'function'){
+    const m0 = n45ErrMsg;
+    n45ErrMsg = function(e){
+      const c = String((e && e.code) || ''), m = String((e && e.message) || '');
+      if (auScreen() && (c.indexOf('permission-denied') >= 0 || PERM.test(m))) return t('n63AuPerm');
+      return m0.apply(this, arguments);
+    };
+  }
+})();
+
+/* ---------- CSS ---------- */
+(() => {
+  const st = document.createElement('style'); st.id = 'n163css';
+  st.textContent = `
+@media (max-width:760px){
+  input[type=text],input[type=tel],input[type=email],input[type=search],input[type=password],
+  input[type=number],input[type=url],input[type=date],input[type=time],input:not([type]),
+  textarea,select{font-size:16px!important}
+  .im-tbl input,.im-tbl select{font-size:13px!important}
+  .n48chat .n48send{padding:10px 12px calc(16px + env(safe-area-inset-bottom))!important}
+  .n48chat .n48send textarea{font-size:16px!important;line-height:1.3}
+}
+`;
+  (document.head || document.documentElement).appendChild(st);
 })();
 
 render();
