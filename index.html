@@ -27,13 +27,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js">
-
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
 <style>
@@ -3141,9 +3134,11 @@ function initLive(){
     keepListening('ads', adsMake);
     keepListening('techs', techMake);
   };
+  /* KHONG dung hen gio: hen gio lam Lighthouse (va ca nguoi chi vao xem luot)
+     phai tai ca hai lan — 40 tin roi lai 300 tin. Chi lay du khi nguoi dung
+     that su dung web. */
   const full1 = () => { try { L_.full(); } catch (e) {} };
-  setTimeout(full1, 2500);
-  ['pointerdown', 'keydown', 'hashchange'].forEach(ev =>
+  ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll', 'hashchange'].forEach(ev =>
     window.addEventListener(ev, full1, {once: true, passive: true}));
 
   function startUserListeners(){
