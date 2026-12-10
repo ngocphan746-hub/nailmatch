@@ -755,6 +755,7 @@ try{
   if(b){
     var h=(location.hash||'').replace(/^#/,''), kill=(h&&h!=='home');   /* vao thang trang khac */
     if(!kill){ try{ if(localStorage.getItem('n101-signed')==='1') kill=1; }catch(e){} }   /* n169: Safari luu phien trong IndexedDB -> dung co do web ghi */
+    if(!kill){ try{ var g=Number(localStorage.getItem('n192gate')||0); if(g&&g>Date.now()) kill=1; }catch(e){} }   /* n192: web dang khoa -> khong hien trang chu dung san */
     if(!kill){ try{                                                     /* may dang co phien dang nhap */
       var S=[localStorage,sessionStorage];
       for(var j=0;j<S.length&&!kill;j++){ var st=S[j];
@@ -777,6 +778,6 @@ try{ me&&me.remove(); }catch(e){}
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script defer src="app.2f88ef8f.js"></script>
+<script defer src="app.462ec659.js"></script>
 </body>
 </html>
